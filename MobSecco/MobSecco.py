@@ -47,7 +47,12 @@ class MOBSECCO():
     def apkdetails(self):
         apk = APK(self.apk_path)
         self.package_name = apk.packagename
-        self.appname = apk.application
+        try:
+            self.appname = apk.application
+        except Exception:
+            self.appname = self.package_name.split(".")[-1]
+            print(col.WARNING + "Could not resolve app name from resources.arsc, using fallback")
+
         print(col.WARNING + f"Package: {self.package_name}")
         print(col.WARNING + f"App Name: {self.appname}")
         
@@ -228,18 +233,11 @@ class MOBSECCO():
         except subprocess.CalledProcessError as e:
             print(e)
 
-        
-
-
-
-    
-    def run(self):
+    def setup_project(self):
         self.validate_apk_file()
         print(col.BOLD + "Checking required tools installed")
         self.check_tool_installed("Node.js", "node")
-        self.check_tool_installed("ADB", "adb")
         self.check_tool_installed("npm", "npm")
-        self.check_tool_installed("Gradle", "gradle")
         self.apkdetails()
         self.unzip_apk()
         self.validate_cordova()
@@ -247,7 +245,48 @@ class MOBSECCO():
         self.get_platform_version()
         self.get_plugin_metadata()
         self.copy_source_code()
+    
+    def clone(self):
+        self.setup_project()
+
+        self.check_tool_installed("ADB", "adb")
+        self.check_tool_installed("Gradle", "gradle")
+
         self.add_android_platform()
         self.install_plugins()
         self.audit_plugins()
         self.compile_apk()
+
+    def web(self):
+        self.setup_project()
+
+        print(col.WARNING + "Adding Cordova browser platform")
+        try:
+            subprocess.check_call(
+                "cordova platform add browser",
+                shell=True,
+                cwd=self.new_folder
+            )
+        except subprocess.CalledProcessError as e:
+            print(e)
+
+        print(col.WARNING + "Preparing Cordova browser build")
+        try:
+            subprocess.check_call(
+                "cordova prepare",
+                shell=True,
+                cwd=self.new_folder
+            )
+        except subprocess.CalledProcessError as e:
+            print(e)
+
+        print(col.WARNING + "Visit the Page via: chromium --args --disable-site-isolation-trials --disable-web-security --user-data-dir='/tmp/chrome'")
+        print(col.WARNING + "Running Cordova browser")
+        try:
+            subprocess.check_call(
+                "cordova run browser",
+                shell=True,
+                cwd=self.new_folder
+            )
+        except subprocess.CalledProcessError as e:
+            print(e)
